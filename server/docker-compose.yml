@@ -1,0 +1,86 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7
+    container_name: nest-microservices-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - microservices-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: engine-service
+    command: [ "node", "dist/apps/engine/main.js" ]
+    environment:
+      - ENGINE_PORT=3002
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SERVICE_HOST=host.docker.internal
+      - BASIC_SERVICE_HOST=host.docker.internal
+    ports:
+      - "3002:3002"
+    depends_on:
+      - redis
+    networks:
+      - microservices-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: [ "CMD", "node", "-e", "require('net').createConnection(3002, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gateway-service
+    command: [ "node", "dist/apps/gateway/main.js" ]
+    environment:
+      - GATEWAY_HTTP_PORT=3000
+      - GATEWAY_TCP_PORT=3001
+      - ENGINE_HOST=engine
+      - ENGINE_PORT=3002
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SECRET=your-secret-key
+      - JWT_SERVICE_HOST=host.docker.internal
+      - BASIC_SERVICE_HOST=host.docker.internal
+    ports:
+      - "3000:3000"
+      - "3001:3001"
+    depends_on:
+      - redis
+      - engine
+    networks:
+      - microservices-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: [ "CMD", "node", "-e", "require('http').get('http://localhost:3000', (r) => {process.exit(r.statusCode ? 0 : 1)})" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  redis-data:
+
+
+networks:
+  microservices-network:
+    driver: bridge

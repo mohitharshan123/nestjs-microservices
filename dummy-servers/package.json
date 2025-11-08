@@ -1,0 +1,8 @@
+{
+	"devDependencies": {
+		"concurrently": "^9.2.1"
+	},
+	"scripts": {
+		"start:all": "concurrently \"pnpm --filter dummy-jwt start\" \"pnpm --filter dummy-basic start\" \"pnpm --filter dummy-apikey start\""
+	}
+}

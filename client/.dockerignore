@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+.git
+.gitignore
+*.md
+.env
+.DS_Store
+test
+*.spec.ts
+*.e2e-spec.ts
+
